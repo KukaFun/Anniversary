@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Happy Anniversary!</title>
+    <!-- Loaded the canvas-confetti library for the win celebration -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            background: linear-gradient(135deg, #fefae0, #f2e8cf);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+        #game-container {
+            width: 100%;
+            max-width: 400px;
+            height: 100%;
+            max-height: 700px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+        h2 {
+            color: #bc6c25;
+            margin-bottom: 20px;
+            font-size: 22px;
+            text-align: center;
+        }
+        /* 3x4 Grid for 12 cards (6 pairs) */
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            width: 100%;
+            perspective: 1000px;
+        }
+        .card {
+            aspect-ratio: 3/4;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        .card:active {
+            transform: scale(0.95);
+        }
+        .card.flipped {
+            transform: rotateY(180deg);
+        }
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 12px;
+            font-size: 32px;
+        }
+        .card-front {
+            background: linear-gradient(135deg, #ffc787, #ffb87a);
+            color: white;
+            font-weight: bold;
+        }
+        .card-back {
+            background: #fff;
+            transform: rotateY(180deg);
+            border: 3px solid #dda15e;
+        }
+        /* Anniversary Pop-up */
+        #anniversary-card {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 85%;
+            background: white;
+            padding: 30px 20px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 15px 50px rgba(0,0,0,0.25);
+            z-index: 100;
+            animation: popUp 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes popUp {
+            from { transform: translate(-50%, -50%) scale(0.7); opacity: 0; }
+            to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+        h1 {
+            color: #bc6c25;
+            font-size: 24px;
+            margin-bottom: 15px;
+        }
+        p {
+            color: #4a4a4a;
+            font-size: 16px;
+            line-height: 1.5;
+            margin-bottom: 20px;
+        }
+        .heart-badge {
+            font-size: 50px;
+            animation: heartbeat 1.2s infinite;
+            margin-bottom: 10px;
+            display: inline-block;
+        }
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <h2>Find the Matching Pairs! 💖</h2>
+    <div id="grid"></div>
+    
+    <div id="anniversary-card">
+        <div class="heart-badge">💝</div>
+        <h1>Happy Anniversary!</h1>
+        <p>To the most wonderful Masi and Mausaji! <br>May your bond grow stronger, sweeter, and more filled with laughter every single year.</p>
+        <p style="font-size: 14px; color: #bc6c25; font-weight: bold;">Made with love! ✨</p>
+    </div>
+</div>
+
+<script>
+    const grid = document.getElementById('grid');
+    const anniversaryCard = document.getElementById('anniversary-card');
+    
+    // 6 pairs of emojis
+    const emojis = ['💖', '💖', '☕', '☕', '✈️', '✈️', '🌹', '🌹', '🍕', '🍕', '💍', '💍'];
+    
+    // Fisher-Yates (Knuth) Shuffle Algorithm
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+    
+    const shuffledEmojis = shuffle([...emojis]);
+    
+    let flippedCards = [];
+    let matchedPairs = 0;
+
+    // Create and insert cards into the DOM
+    shuffledEmojis.forEach((emoji, index) => {
+        const card = document.createElement('div');
+        card.classList.add('card');
+        card.dataset.emoji = emoji;
+        card.dataset.index = index;
+
+        card.innerHTML = `
+            <div class="card-face card-front">💝</div>
+            <div class="card-face card-back">${emoji}</div>
+        `;
+
+        card.addEventListener('click', () => flipCard(card));
+        grid.appendChild(card);
+    });
+
+    function flipCard(card) {
+        if (flippedCards.length === 2 || card.classList.contains('flipped') || card.classList.contains('matched')) {
+            return;
+        }
+
+        card.classList.add('flipped');
+        flippedCards.push(card);
+
+        if (flippedCards.length === 2) {
+            checkMatch();
+        }
+    }
+
+    function checkMatch() {
+        const [card1, card2] = flippedCards;
+
+        if (card1.dataset.emoji === card2.dataset.emoji) {
+            card1.classList.add('matched');
+            card2.classList.add('matched');
+            matchedPairs++;
+            flippedCards = [];
+
+            // Check if game is won
+            if (matchedPairs === emojis.length / 2) {
+                setTimeout(() => {
+                    // 1. Show the anniversary card
+                    anniversaryCard.style.display = 'block';
+                    
+                    // 2. Fire the confetti bursts!
+                    triggerConfettiCelebration();
+                }, 600);
+            }
+        } else {
+            setTimeout(() => {
+                card1.classList.remove('flipped');
+                card2.github = card2.classList.remove('flipped');
+                flippedCards = [];
+            }, 900);
+        }
+    }
+
+    // Custom function to create a continuous realistic confetti celebration
+    function triggerConfettiCelebration() {
+        const duration = 4 * 1000; // 4 seconds of confetti
+        const end = Date.now() + duration;
+
+        (function frame() {
+            // Launch confetti from the left side
+            confetti({
+                particleCount: 3,
+                angle: 60,
+                spread: 55,
+                origin: { x: 0, y: 0.8 }
+            });
+            // Launch confetti from the right side
+            confetti({
+                particleCount: 3,
+                angle: 120,
+                spread: 55,
+                origin: { x: 1, y: 0.8 }
+            });
+
+            // Keep firing until the 4 seconds are up
+            if (Date.now() < end) {
+                requestAnimationFrame(frame);
+            }
+        }());
+    }
+</script>
+
+</body>
+</html>
